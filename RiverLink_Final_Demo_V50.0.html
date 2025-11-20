@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RiverLink 河青行動站 | 國立臺北商業大學 企業管理系</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Fonts -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@600;900&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a; 
+            color: #334155;
+            -webkit-tap-highlight-color: transparent;
+            margin: 0;
+            padding: 0;
+        }
+
+        .font-serif { font-family: 'Noto Serif TC', serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Animations */
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(20, 184, 166, 0.4); }
+            50% { box-shadow: 0 0 30px rgba(20, 184, 166, 0.8); }
+        }
+        .animate-pulse-glow { animation: pulse-glow 3s infinite; }
+
+        @keyframes slide-up {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slide-up 0.5s ease-out forwards; }
+        
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+
+        /* Device Simulator */
+        .app-container {
+            max-width: 430px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background-color: #f8fafc;
+            position: relative;
+            overflow-x: hidden;
+            box-shadow: 0 0 60px rgba(0,0,0,0.6);
+        }
+        
+        @media (min-width: 640px) {
+            .app-container {
+                height: 90vh;
+                margin-top: 5vh;
+                border-radius: 44px;
+                border: 12px solid #1e293b;
+                overflow: hidden;
+            }
+            .app-content {
+                height: 100%;
+                overflow-y: auto;
+                -ms-overflow-style: none;
+                scrollbar-width: none;
+                padding-bottom: 80px; /* Space for tab bar */
+            }
+            .app-content::-webkit-scrollbar { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- START: IIFE Isolation Block ---
+        (function() { 
+
+            const { useState, useEffect, useContext, createContext } = React;
+
+            // --- 0. DATA DEFINITIONS ---
+            
+            const DASHBOARD_STATS = {
+                sroi: 1.85,
+                totalGuardians: 523,
+                totalReports: 12840,
+                aiAccuracy: 88.4,
+                dataQualityIndex: 92.5
+            };
+            
+            const HEALTH_TREND_DATA = [
+                { month: '九月', score: 65 }, { month: '十月', score: 69 },
+                { month: '十一月', score: 74 }, { month: '十二月', score: 78 },
+                { month: '一月', score: 82 }
+            ];
+
+            const BADGE_DETAILS = {
+                '初次守護': { 
+                    title: '初次守護徽章', date: '2025.10.01', level: '基礎等級', 
+                    desc: '恭喜！您完成了第一次河川觀測任務。這項行動記錄了您作為環境守護者的起點，數據已被寫入區塊鏈。', 
+                    stat: '獲得：第一次任務完成 (貢獻值 +10)', color: 'bg-yellow-100 text-yellow-600' 
+                },
+                '每週回報': { 
+                    title: '持續觀測紀錄', date: '2025.11.15', level: '進階等級', 
+                    desc: '連續 4 週不間斷記錄淡水河的變化。您的持續性數據幫助研究團隊建立了更精準的水質模型。', 
+                    stat: '累積：連續 4 週貢獻 (獲得 20 EXP)', color: 'bg-blue-100 text-blue-600' 
+                },
+                'AI 數據家': { 
+                    title: 'AI 模型訓練師', date: '2025.11.18', level: '專業等級', 
+                    desc: '您貢獻了超過 50 筆高品質影像，其數據清晰度和準確度遠超平均，成功幫助 RiverLink AI 模型提升辨識準確度至 88%。', 
+                    stat: '累積：50+ 筆高品質影像 (提升 AI 準確度)', color: 'bg-purple-100 text-purple-600' 
+                },
+                'ESG 推手': { 
+                    title: '企業永續合作認證', date: '2025.11.19', level: '影響力等級', 
+                    desc: '您的觀測紀錄被「科技大廠認養計畫」引用，直接促成了企業投入資源改善基隆河段。這是將青年行動轉化為社會資本的最高層級證明。', 
+                    stat: '認證：數據影響力達 IFRS S2 佐證水準', color: 'bg-teal-100 text-teal-600' 
+                }
+            };
+
+            const ALL_RIVERS = [
+                { id: 'r1', name: '淡水河 - 關渡大橋', status: '改善中', health: 78, guardians: 142, desc: '流經城市核心，近期青年志工投入顯著減少了漂浮垃圾。', tags: ['#重點關注', '#垃圾熱點'], adopted: true, sponsor: 'XX 金控', recent_action: { missions: 15, youth: 35, impact: '減少垃圾 2.1 噸 (完成)', next: '模型驗證：確認水質穩定度' }, imgColor: '#3b82f6', imgText: '淡水河-關渡大橋' },
+                { id: 'r2', name: '基隆河 - 大佳河濱段', status: '優良', health: 88, guardians: 98, desc: '水質穩定，生態豐富，是 USR 課程的熱門示範場域。', tags: ['#生態豐富', '#USR示範'], adopted: false, sponsor: 'OO 科技', recent_action: { missions: 12, youth: 28, impact: '數據品質提升 5% (完成)', next: '生態調查：檢測鳥類棲地狀況' }, imgColor: '#0ea5e9', imgText: '基隆河-大佳河濱' },
+                { id: 'r3', name: '新店溪 - 碧潭段', status: '良好', health: 85, guardians: 124, desc: '觀光熱點，需持續監測遊客帶來的環境壓力。', tags: ['#觀光熱點', '#水質監測'], adopted: false, sponsor: '待認養', recent_action: { missions: 5, youth: 15, impact: '基礎觀測建立 (進行中)', next: '企業媒合：招募贊助夥伴' }, imgColor: '#10b981', imgText: '新店溪-碧潭段' },
+                { id: 'r4', name: '大漢溪 - 新月橋段', status: '需關注', health: 62, guardians: 56, desc: '上游豪雨沖刷導致濁度升高，急需更多觀測數據。', tags: ['#急需認養', '#高濁度'], adopted: false, sponsor: '待認養', recent_action: { missions: 20, youth: 45, impact: '濁度警示發出 3 次 (完成)', next: '汙染源追蹤：鎖定上游可疑點' }, imgColor: '#f59e0b', imgText: '大漢溪-新月橋段' }
+            ];
+
+            const MY_RIVERS = [
+                { id: 'r1', name: '淡水河 - 關渡大橋', status: '變清澈了', statusColor: 'text-teal-600 bg-teal-50', health: 78, lastCheck: '2 天前', trend: 78, imgColor: '#3b82f6', imgText: '淡水河', guardians: 142, sponsor: 'XX 金控', recent_action: { missions: 15, youth: 35, impact: '減少垃圾 2.1 噸 (完成)', next: '模型驗證：確認水質穩定度' } },
+                { id: 'r5', name: '老街溪 - 中壢段', status: '需要關心', statusColor: 'text-orange-600 bg-orange-50', health: 62, lastCheck: '5 天前', trend: 62, imgColor: '#f97316', imgText: '老街溪', guardians: 45, sponsor: '待認養', recent_action: { missions: 8, youth: 12, impact: '完成基礎水質採樣 (完成)', next: '持續監測：追蹤重金屬指數' } },
+                { id: 'r2', name: '基隆河 - 麥帥一橋', status: '生態穩定', statusColor: 'text-blue-600 bg-blue-50', health: 88, lastCheck: '剛剛', trend: 88, imgColor: '#0ea5e9', imgText: '基隆河', guardians: 98, sponsor: 'OO 科技', recent_action: { missions: 12, youth: 28, impact: '數據品質提升 5% (完成)', next: '生態調查：檢測鳥類棲地狀況' } }
+            ];
+
+            const NEWS_DATA = [
+                { id: 'n1', source: '聯合報系願景工程', date: '2025-11-19', title: '河好如初／淡水河變清澈了！500位大學生用鏡頭守護家鄉河', summary: 'RiverLink 計畫啟動半年，累積 500 位大學生參與河川觀測。', views: '24.5k', imgColor: '#22c55e', imgText: '新聞:淡水河清澈', category: '永續專題', content: "【台北訊】RiverLink 平台正式上線，短短半年內已累積超過 500 位大學生參與河川觀測，成為台灣公民科學的新典範。聯合報系永續工作室表示，青年們上傳的影像數據品質遠超預期，有效填補了公部門監測的時間空缺，尤其在淡水河沿岸，垃圾熱點的回報率提高了 40%。這項成果證明了媒體驅動治理的模式可行，也讓更多企業開始關注並投入資源。\n\n<b>青年觀測的力量</b>\n\n計畫隊長李佳倩同學表示：「以前覺得環境議題很遙遠，現在透過 App，我們知道自己拍下的每一張照片，都是推動治理的有效數據。」這些觀測數據結合 AI 模型後，能即時發出警示，讓環保機關能迅速介入處理。這不再是單純的志工活動，而是一場數據化的社會實驗。" },
+                { id: 'n2', source: '聯合新聞網', date: '2025-11-18', title: '企業ESG新顯學：科技大廠認養基隆河', summary: 'OO 科技宣布，透過 RiverLink 平台認養基隆河大佳河濱段。', views: '12.1k', imgColor: '#3b82f6', imgText: '新聞:企業認養', category: '產經焦點', content: "【基隆訊】隨著 ESG 浪潮席捲全球，企業社會責任的定義正從被動捐款轉向主動參與治理。OO 科技宣布，透過 RiverLink 平台認養基隆河大佳河濱段，並將員工的 CSR 活動轉化為每季的河川數據採集任務。\n\n<b>數據透明化，提升永續報告公信力</b>\n\nOO 科技發言人表示，RiverLink 的數據共治模式，讓他們的環境投入可以被量化（例如：每季減少了多少垃圾，健康指數提升了多少）。這些數據可以直接引用到他們的永續報告書中，大大提升了報告的公信力和透明度，形成企業、青年、環境三贏的局面。" }
+            ];
+
+            // --- 2. SVG ICONS (確保內聯繪製) ---
+            const Icons = {
+                Home: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
+                Map: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>,
+                Camera: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>,
+                News: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>,
+                User: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+                Check: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>,
+                ArrowRight: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+                Alert: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>,
+                Award: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>,
+                Close: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+                Briefcase: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>,
+                BookOpen: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
+                Info: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+                Share2: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>,
+                Search: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
+                TrendingUp: (p) => <svg {...p} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="18 17 22 13 18 9"/><path d="M2 20 7 15 12 20 17 15"/></svg>
+            };
+
+            // --- Component: Simulated River Image (SVG + Text) ---
+            const SimulatedRiverImage = ({ text, color = '#2098d8' }) => (
+                <div className="w-full h-full relative overflow-hidden" style={{ backgroundColor: color }}>
+                    <svg viewBox="0 0 400 200" className="w-full h-full absolute inset-0 opacity-50">
+                        <path d="M0 150 Q 100 100, 200 150 T 400 150 V 200 H 0 Z" fill="#ffffff" fillOpacity="0.3" />
+                        <circle cx="50" cy="180" r="8" fill="yellow" opacity="0.8" />
+                        <text x="200" y="100" fill="white" fontSize="24" fontWeight="bold" textAnchor="middle" dominantBaseline="middle" style={{textShadow: '0 2px 4px rgba(0,0,0,0.3)'}}>{text}</text>
+                    </svg>
+                </div>
+            );
+
+            // --- SVG Chart Component (Final) ---
+            function ImpactSROIAreaChart({ data, width = 300, height = 100 }) {
+                if (!data || data.length === 0) return null;
+
+                const scores = data.map(d => d.score);
+                const minScore = Math.min(...scores) - 5;
+                const maxScore = Math.max(...scores) + 5;
+                const padding = 10;
+                const viewBoxWidth = width;
+                const viewBoxHeight = height;
+
+                const scaleX = i => (i / (data.length - 1)) * (viewBoxWidth - padding * 2) + padding;
+                const scaleY = score => viewBoxHeight - padding - ((score - minScore) / (maxScore - minScore)) * (viewBoxHeight - padding * 2);
+
+                const points = data.map((d, i) => `${scaleX(i)},${scaleY(d.score)}`).join(' ');
+
+                const areaPath = `M ${scaleX(0)},${viewBoxHeight - padding} L ${points} L ${scaleX(data.length - 1)},${viewBoxHeight - padding} Z`;
+
+                return (
+                    <svg width="100%" height={height} viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`} className="overflow-visible">
+                        <defs>
+                            <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0%" stopColor="#2dd4bf" stopOpacity="0.4" />
+                                <stop offset="100%" stopColor="#2dd4bf" stopOpacity="0" />
+                            </linearGradient>
+                        </defs>
+                        
+                        {/* Area */}
+                        <path d={areaPath} fill="url(#chartGradient)" />
+                        
+                        {/* Line */}
+                        <polyline points={points} fill="none" stroke="#06b6d4" strokeWidth="2" />
+                        
+                        {/* Dots and Labels */}
+                        {data.map((d, i) => (
+                            <React.Fragment key={i}>
+                                <circle cx={scaleX(i)} cy={scaleY(d.score)} r="3" fill="#06b6d4" stroke="#fff" strokeWidth="1.5" />
+                                <text x={scaleX(i)} y={scaleY(d.score) - 8} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#0f766e">
+                                    {d.score}
+                                </text>
+                                <text x={scaleX(i)} y={viewBoxHeight - padding + 15} textAnchor="middle" fontSize="10" fill="#94a3b8">
+                                    {d.month.substring(0, 1)}
+                                </text>
+                            </React.Fragment>
+                        ))}
+                    </svg>
+                );
+            }
+
+            // --- GLOBAL MODALS ---
+            const ModalContext = createContext(null);
+
+            const GlobalModalProvider = ({ children }) => {
+                const [modalContent, setModalContent] = useState(null);
+
+                const openModal = (type, data) => setModalContent({ type, data });
+                const closeModal = () => setModalContent(null);
+
+                const ModalComponent = () => {
+                    if (!modalContent) return null;
+
+                    const { type, data } = modalContent;
+                    let content;
+                    let title = "";
+
+                    // Helper for rendering content with correct bolding
+                    const renderContent = (text) => {
+                        if (!text) return null;
+                        return text.split(/(<b>.*?<\/b>)/g).map((part, pIndex) => 
+                            part.startsWith('<b>') ? <b key={pIndex}>{part.replace(/<\/?b>/g, '')}</b> : part
+                        );
+                    };
+
+                    switch (type) {
+                        case 'statsList':
+                            let listTitle = "";
+                            let listItems = [];
+                            switch(data.type) {
+                                case '觀測數':
+                                    title = '我的歷史觀測清單 (45筆)';
+                                    listItems = ['淡水河 (11/19 14:30)', '基隆河 (11/15 10:00)', '老街溪 (11/12 09:00)', '淡水河 (11/08 17:00)', '新店溪 (11/05 11:00)'];
+                                    content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="text-lg font-bold text-teal-600 mb-4">{title}</h4>
+                                            {listItems.map((item, index) => (
+                                                <div key={index} className="bg-slate-50 p-3 rounded-xl text-sm text-slate-700 flex justify-between items-center">
+                                                    <span>{item}</span>
+                                                    <Icons.ArrowRight width={16} className="text-slate-400" />
+                                                </div>
+                                            ))}
+                                            <p className="text-xs text-slate-500 pt-2 border-t mt-4">總觀測筆數：12,840 筆 (45 筆為您的貢獻)</p>
+                                        </div>
+                                    );
+                                    break;
+                                case '媒體引用':
+                                    title = '數據被引用記錄 (12次)';
+                                    listItems = ['聯合報系專題 (11/18)', '倡議家報導 (11/15)', '環境電子報 (11/01)', 'OO 科技永續報告書 (10/25)'];
+                                     content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="text-lg font-bold text-teal-600 mb-4">{title}</h4>
+                                            {listItems.map((item, index) => (
+                                                <div key={index} className="bg-slate-50 p-3 rounded-xl text-sm text-slate-700 flex justify-between items-center">
+                                                    <span>{item}</span>
+                                                    <Icons.ArrowRight width={16} className="text-slate-400" />
+                                                </div>
+                                            ))}
+                                            <p className="text-xs text-slate-500 pt-2 border-t mt-4">您的數據品質優良，廣泛被永續報告及新聞媒體採用。</p>
+                                        </div>
+                                    );
+                                    break;
+                                case '認養河段':
+                                    title = '當前認養河段 (3條)';
+                                    listItems = ['淡水河 - 關渡大橋', '老街溪 - 中壢段', '基隆河 - 麥帥一橋'];
+                                    content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="text-lg font-bold text-teal-600 mb-4">{title}</h4>
+                                            {listItems.map((item, index) => (
+                                                <div key={index} className="bg-slate-50 p-3 rounded-xl text-sm text-slate-700 flex justify-between items-center">
+                                                    <span>{item}</span>
+                                                    <Icons.ArrowRight width={16} className="text-slate-400" />
+                                                </div>
+                                            ))}
+                                            <p className="text-xs text-slate-500 pt-2 border-t mt-4">您認養的河段將優先推播任務給您。</p>
+                                        </div>
+                                    );
+                                    break;
+                                case 'totalGuardians':
+                                    title = '青年守護夥伴分佈 (523人)';
+                                    content = (
+                                        <div className="p-4 text-left space-y-4">
+                                            <h4 className="text-lg font-bold text-teal-600 mb-2">性別與學校分佈模擬</h4>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="bg-slate-100 p-3 rounded-xl"><p className="text-xs text-slate-500">男性</p><p className="text-xl font-bold">55% (287人)</p></div>
+                                                <div className="bg-slate-100 p-3 rounded-xl"><p className="text-xs text-slate-500">女性</p><p className="text-xl font-bold">45% (236人)</p></div>
+                                            </div>
+                                            <h5 className="text-sm font-bold text-slate-700 pt-2 border-t">主要參與學校</h5>
+                                            <ul className="text-sm list-disc pl-5 space-y-1 text-slate-600">
+                                                <li>國立臺北商業大學 (核心)</li>
+                                                <li>台灣大學 (生態社團)</li>
+                                                <li>淡江大學 (水文系)</li>
+                                            </ul>
+                                        </div>
+                                    );
+                                    break;
+                                case 'aiAccuracy':
+                                    title = 'AI 辨識準確率 (88.4%)';
+                                    content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="lg font-bold text-teal-600 mb-2">AI 辨識細項</h4>
+                                            <div className="space-y-2">
+                                                <div className="bg-green-50 p-3 rounded-xl text-sm"><p className="font-bold text-green-800">水色濁度辨識:</p> 92% 準確度 (對應環保署數據)</div>
+                                                <div className="bg-yellow-50 p-3 rounded-xl text-sm"><p className="font-bold text-yellow-800">漂浮垃圾辨識:</p> 85% 準確度 (持續訓練中)</div>
+                                            </div>
+                                            <p className="text-xs text-slate-500 pt-2 border-t">策略：導入區塊鏈確保圖像未經修圖，維持數據品質。</p>
+                                        </div>
+                                    );
+                                    break;
+                                case 'dataQualityIndex':
+                                    title = '數據品質指標 (92.5%)';
+                                    content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="lg font-bold text-teal-600 mb-2">品質指標構成</h4>
+                                            <p className="text-sm text-slate-600">此指標確保青年上傳的數據符合治理要求，可作為永續報告佐證。</p>
+                                            <ul className="text-sm list-disc pl-5 space-y-1 text-slate-600">
+                                                <li>照片清晰度與角度 (50%)</li>
+                                                <li>GPS 定位準確度 (30%)</li>
+                                                <li>回報時間與頻率 (20%)</li>
+                                            </ul>
+                                        </div>
+                                    );
+                                    break;
+                                case 'sroiChart':
+                                    title = 'SROI 成長趨勢計算說明';
+                                    content = (
+                                        <div className="p-4 text-left space-y-3">
+                                            <h4 className="lg font-bold text-teal-600 mb-2">健康指數 (SROI基礎)</h4>
+                                            <p className="text-sm text-slate-600">圖表中 65, 69, 74... 等分數，是通過以下三項因子**加權計算**得出的：</p>
+                                            <ul className="text-sm list-disc pl-5 space-y-1 text-slate-600">
+                                                <li>觀測密度 (30%)：青年回報數量與地理覆蓋率。</li>
+                                                <li>AI 污染分析 (50%)：漂浮物、水色異常、油污等負面指標。</li>
+                                                <li>治理介入成果 (20%)：媒體報導後的環保機關介入次數。</li>
+                                            </ul>
+                                            <p className="text-xs text-slate-500 pt-2 border-t">SROI 數值 (1.85:1) 根據健康指數的長期改善趨勢與企業/USR的投入金額計算得出。</p>
+                                        </div>
+                                    );
+                                    break;
+                            }
+
+                            if (data.type === '觀測數' || data.type === '媒體引用' || data.type === '認養河段') {
+                                content = (
+                                    <div className="p-4 text-left space-y-3">
+                                        <h4 className="lg font-bold text-teal-600 mb-4">{title}</h4>
+                                        {listItems.map((item, index) => (
+                                            <div key={index} className="bg-slate-50 p-3 rounded-xl text-sm text-slate-700 flex justify-between items-center">
+                                                <span>{item}</span>
+                                                <Icons.ArrowRight width={16} className="text-slate-400" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            }
+                            break;
+                        case 'badge':
+                            const details = BADGE_DETAILS[data.badgeName];
+                            if (!details) return null;
+                            title = details.title;
+                            content = (
+                                <div className="flex flex-col items-center text-center p-4">
+                                    <div className={`w-24 h-24 ${details.color} bg-opacity-20 rounded-full flex items-center justify-center mb-4 shadow-inner relative`}>
+                                        <div className={`absolute inset-0 rounded-full ${details.color} bg-opacity-30 animate-pulse`}></div>
+                                        <Icons.Award width={48} className="relative z-10" />
+                                    </div>
+                                    <h3 className="text-2xl font-bold text-slate-800 mb-1">{details.title}</h3>
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <span className="text-[10px] text-slate-500 font-medium bg-slate-100 px-2 py-1 rounded-full uppercase tracking-wide">{details.level}</span>
+                                        <span className="text-[10px] text-slate-400">{details.date} 獲得</span>
+                                    </div>
+                                    <div className="w-full text-left space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-100">
+                                        <div>
+                                            <p className="text-xs font-bold text-slate-700 mb-1">【成就證明】</p>
+                                            <p className="text-sm text-slate-600 leading-relaxed">{renderContent(details.desc)}</p>
+                                        </div>
+                                        <div className="pt-2 border-t border-slate-100 flex justify-between">
+                                            <span className="text-xs text-slate-500">累積影響力：</span>
+                                            <span className="sm font-bold text-teal-600">{details.stat}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                            break;
+                        case 'riverReport':
+                            const riverData = ALL_RIVERS.find(r => r.id === data.riverId) || MY_RIVERS.find(r => r.id === data.riverId);
+                            
+                            if (!riverData) {
+                                title = '資料載入錯誤';
+                                content = <div className="p-4 text-slate-500">無法找到該河川資料。</div>;
+                                break;
+                            }
+
+                            title = `${riverData.name} - 治理報告`;
+                            const actionImpact = riverData.recent_action?.impact || '資料更新中...';
+                            const actionNext = riverData.recent_action?.next || '規劃中';
+                            
+                            content = (
+                                <div className="p-4 text-left">
+                                    <h4 className="text-xl font-bold text-teal-600 mb-3">{riverData.name}</h4>
+                                    <div className="grid grid-cols-2 gap-3 mb-4">
+                                        <div className="bg-slate-50 p-3 rounded-xl"><p className="text-xs text-slate-400">當前健康分</p><p className="text-2xl font-bold text-slate-800">{riverData.health}</p></div>
+                                        <div className="bg-slate-50 p-3 rounded-xl"><p className="text-xs text-slate-400">守護夥伴</p><p className="text-2xl font-bold text-slate-800">{riverData.guardians}</p></div>
+                                    </div>
+
+                                    <div className="space-y-3 border-t border-slate-100 pt-3">
+                                        <p className="text-sm font-bold text-slate-700">治理目標與成果 (G)</p>
+                                        <div className="bg-green-50 p-3 rounded-xl">
+                                            <p className="text-xs font-bold text-green-800">最新成果：</p>
+                                            <p className="text-sm text-green-700">{actionImpact}</p>
+                                        </div>
+                                        <div className="bg-blue-50 p-3 rounded-xl">
+                                            <p className="text-xs font-bold text-blue-800">下一步預計方案：</p>
+                                            <p className="text-sm text-blue-700">{actionNext} (動態調整計畫)</p>
+                                        </div>
+                                        <div className="bg-purple-50 p-3 rounded-xl">
+                                            <p className="text-xs font-bold text-purple-800">企業/USR 協作：</p>
+                                            <p className="text-sm text-purple-700">{riverData.sponsor === '待認養' ? '尋找中' : `由 ${riverData.sponsor} 贊助與數據驗證`}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                            break;
+                        case 'adoptForm':
+                            title = `認養 ${data.riverName} 申請表`;
+                            content = (
+                                <form className="p-4 space-y-4">
+                                    <p className="text-sm text-slate-600">請填寫您的認養承諾，我們會盡快與您聯繫！</p>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">姓名</label>
+                                        <input type="text" className="w-full border border-slate-300 rounded-lg p-2 text-sm" placeholder="李佳倩" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">手機</label>
+                                        <input type="tel" className="w-full border border-slate-300 rounded-lg p-2 text-sm" placeholder="09XX-XXX-XXX" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">信箱 (Email)</label>
+                                        <input type="email" className="w-full border border-slate-300 rounded-lg p-2 text-sm" placeholder="n11254166@ntub.edu.tw" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">認養承諾 (每月觀測次數)</label>
+                                        <input type="number" min="1" max="10" defaultValue="4" className="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+                                    </div>
+                                    <button type="submit" className="w-full bg-teal-600 text-white py-3 rounded-xl font-bold hover:bg-teal-700">確認送出申請</button>
+                                </form>
+                            );
+                            break;
+                        case 'usrDetail':
+                            title = "USR 課程進度與認證";
+                            content = (
+                                <div className="p-4 text-left space-y-4">
+                                    <h4 className="lg font-bold text-blue-600">河流永續管理實務 (國立臺北商業大學 企業管理系)</h4>
+                                    <p className="text-sm text-slate-600"><b>授課教師：吳國鳳</b> | 學分：2 學分 | 狀態：<b>已完成 80%</b></p>
+                                    
+                                    <div className="space-y-2 border-t pt-3">
+                                        <p className="text-sm font-bold text-slate-700">課程任務清單</p>
+                                        {['第一階段：環境數據採集 (完成)', '第二階段：AI 模型驗證 (完成)', '第三階段：社區訪談與報告撰寫 (進行中)'].map((item, i) => (
+                                            <div key={i} className="flex items-center gap-2 text-sm">
+                                                <Icons.Check width={16} className={i < 2 ? 'text-green-500' : 'text-slate-300'} />
+                                                <span className="text-slate-800">{item}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                            break;
+                        case 'csrDetail':
+                            title = "企業技能與 ESG 互利";
+                            content = (
+                                <div className="p-4 text-left space-y-4">
+                                    <h4 className="lg font-bold text-purple-600">認證：數據採集與區塊鏈實務</h4>
+                                    <p className="text-sm text-slate-600">認證機構：RiverLink 平台 | <b>企業引用價值極高</b></p>
+                                    
+                                    <div className="space-y-2 border-t pt-3">
+                                        <p className="text-sm font-bold text-slate-700">企業實質加分 (IFRS S1/S2)：</p>
+                                        <div className="bg-purple-50 p-3 rounded-xl">
+                                            <p className="text-xs font-bold text-purple-800">IFRS S2 氣候相關揭露：</p>
+                                            <p className="text-sm text-purple-700">青年觀測數據提供非財務指標的<b>可稽核佐證</b>，增強永續報告公信力。</p>
+                                        </div>
+                                        <div className="bg-blue-50 p-3 rounded-xl">
+                                            <p className="text-xs font-bold text-blue-800">青年職涯加分：</p>
+                                            <p className="text-sm text-blue-700">獲得具備區塊鏈數據溯源能力的 ESG 實務技能認證，為未來進入綠色金融和永續顧問領域奠定基礎。</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                            break;
+                        case 'newsDetail':
+                            const news = NEWS_DATA.find(n => n.id === data.newsId);
+                            if (!news) return null;
+                            title = news.title;
+                            content = (
+                                <div className="p-4 text-left h-full overflow-y-auto">
+                                    <SimulatedRiverImage text={news.imgPlaceholderText} />
+                                    <div className="text-xs text-slate-500 mb-2 border-b border-slate-100 pb-2">
+                                        <b>{news.source}</b> | {news.date} | {news.category}
+                                    </div>
+                                    <h5 className="font-serif font-bold text-xl text-slate-800 mb-3">{title}</h5>
+                                    <div className="text-sm text-slate-600 leading-relaxed">
+                                        {news.content.split('\n\n').map((paragraph, index) => {
+                                            const parts = renderContent(paragraph);
+                                            return <p key={index} className={`mb-4 leading-relaxed ${index === 0 ? 'indent-8' : ''}`}>{parts}</p>;
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                            break;
+                        default:
+                            return null;
+                    }
+
+                    return (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm animate-fade-in" onClick={closeModal}>
+                            <div className={`bg-white rounded-3xl w-full relative max-w-sm max-h-[90vh] overflow-hidden flex flex-col`} onClick={e => e.stopPropagation()}>
+                                <div className="p-4 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-3xl z-10">
+                                    <h3 className="text-lg font-bold text-slate-800 truncate pr-8">{title}</h3>
+                                    <button onClick={closeModal} className="text-slate-400 hover:text-slate-600 absolute right-4 top-4">
+                                        <Icons.Close width={24}/>
+                                    </button>
+                                </div>
+                                <div className={`overflow-y-auto flex-1`}>
+                                    {content}
+                                </div>
+                                {(type !== 'newsDetail' && type !== 'badge' && type !== 'adoptForm') && (
+                                    <div className="p-4 border-t border-slate-100 sticky bottom-0 bg-white rounded-b-3xl">
+                                        <button onClick={closeModal} className="w-full bg-teal-600 text-white py-3 rounded-xl font-bold hover:bg-teal-700">關閉</button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    );
+                };
+
+                return (
+                    <ModalContext.Provider value={{ openModal, closeModal }}>
+                        {children}
+                        <ModalComponent />
+                    </ModalContext.Provider>
+                );
+            };
+
+            // 1. 啟動畫面
+            const SplashScreen = ({ onFinish }) => {
+                useEffect(() => { setTimeout(onFinish, 2000); }, []);
+                return (
+                    <div className="absolute inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center text-white">
+                        <div className="w-24 h-24 bg-gradient-to-br from-teal-400 to-blue-600 rounded-3xl shadow-[0_0_40px_rgba(45,212,191,0.4)] flex items-center justify-center mb-6 animate-pulse-glow">
+                            <span className="text-4xl font-bold text-white">R</span>
+                        </div>
+                        <h1 className="text-3xl font-bold tracking-tight mb-2">RiverLink</h1>
+                            <p className="text-teal-400/80 text-xs tracking-[0.3em] uppercase mb-12">河青行動站</p>
+                            <div className="text-center opacity-70 space-y-1">
+                                <p className="text-[10px] uppercase tracking-wider text-slate-400">Developed by</p>
+                                <p className="text-sm font-medium">國立臺北商業大學 企業管理系</p>
+                                <p className="text-[10px] text-slate-500">Team 細胞重組</p>
+                            </div>
+                        </div>
+                    );
+                };
+
+                // 3. 底部導航列
+                const TabBar = ({ active, onChange }) => (
+                    <div className="absolute bottom-0 left-0 right-0 px-4 pb-6 pt-2 z-40 bg-gradient-to-t from-white via-white to-transparent">
+                        <div className="bg-white/90 backdrop-blur-xl border border-slate-200 shadow-2xl rounded-2xl flex justify-between items-center px-4 py-3">
+                            {[
+                                {id: 'home', icon: Icons.Home, label: '影響力'},
+                                {id: 'rivers', icon: Icons.Map, label: '認養'},
+                                {id: 'camera', icon: Icons.Camera, label: '觀測', main: true},
+                                {id: 'news', icon: Icons.News, label: '報導'},
+                                {id: 'profile', icon: Icons.User, label: '我的'}
+                            ].map(t => (
+                                <button key={t.id} onClick={() => onChange(t.id)} className={`flex flex-col items-center relative transition duration-300 ${t.main ? '-mt-8' : ''} ${active === t.id ? 'text-teal-600' : 'text-slate-400 hover:text-slate-600'}`}>
+                                    {t.main ? (
+                                        <div className="w-14 h-14 bg-gradient-to-br from-teal-500 to-blue-600 rounded-full shadow-lg shadow-teal-500/40 flex items-center justify-center text-white transform active:scale-95 border-4 border-slate-50 transition-transform hover:scale-105">
+                                            <t.icon width={24} />
+                                        </div>
+                                    ) : <t.icon width={24} className="mb-1" />}
+                                    <span className="text-[10px] font-medium">{t.label}</span>
+                                    {active === t.id && !t.main && <div className="w-1 h-1 bg-teal-600 rounded-full absolute -bottom-2"></div>}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                );
+
+                // A. 影響力儀表板 (Dashboard)
+                const Dashboard = () => {
+                    const { openModal } = React.useContext(ModalContext);
+
+                    return (
+                        <div className="px-6 pt-12 animate-slide-up">
+                            <div className="flex justify-between items-end mb-6">
+                                <div>
+                                    <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">2025 永續智慧創新黑客松</p>
+                                    <h2 className="text-2xl font-bold text-slate-800">守護影響力</h2>
+                                    <p className="text-xs text-slate-500 mt-0.5">看見我們為家鄉河流做的改變</p>
+                                </div>
+                                <button onClick={() => openModal('statsList', { type: 'totalGuardians' })} className="bg-teal-50 text-teal-700 px-3 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 border border-teal-100 shadow-sm hover:bg-teal-100 transition active:scale-95">
+                                    <div className="w-1.5 h-1.5 bg-teal-500 rounded-full animate-pulse"></div>
+                                    523 位夥伴
+                                </button>
+                            </div>
+
+                            {/* SROI & Health Trend Chart */}
+                            <div className="bg-white rounded-3xl p-6 shadow-xl shadow-slate-200/50 mb-8 relative border border-slate-100">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div>
+                                        <p className="text-xs text-slate-400 mb-1">累積社會影響力價值 (SROI)</p>
+                                        <button onClick={() => openModal('sroiChart', {})} className="text-3xl font-bold text-slate-800 flex items-center hover:text-teal-600 transition active:scale-95">
+                                            {DASHBOARD_STATS.sroi} <span className="text-lg text-teal-600 ml-1">: 1</span> <Icons.Info width={16} className="ml-2 text-teal-500" />
+                                        </button>
+                                    </div>
+                                    <div className="flex flex-col items-end">
+                                        <div className="flex items-center text-green-600 text-xs font-bold bg-green-50 px-2 py-0.5 rounded-full">
+                                            <Icons.TrendingUp width={14} /> +15%
+                                        </div>
+                                        <p className="text-xs text-slate-400 mt-1">三個月成長</p>
+                                    </div>
+                                </div>
+
+                                <div className="h-28 w-full -mx-2 mb-2 pointer-events-none">
+                                    <ImpactSROIAreaChart data={HEALTH_TREND_DATA} width={380} height={100} />
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-3 pt-4 border-t border-slate-100">
+                                    <button onClick={() => openModal('statsList', { type: 'dataQualityIndex' })} className="hover:bg-slate-50 p-1 rounded-lg transition active:scale-95">
+                                        <p className="text-xl font-bold text-blue-600">{DASHBOARD_STATS.dataQualityIndex}%</p><p className="text-[10px] text-slate-400">數據品質</p>
+                                    </button>
+                                    <button onClick={() => openModal('statsList', { type: 'aiAccuracy' })} className="hover:bg-slate-50 p-1 rounded-lg transition active:scale-95">
+                                        <p className="text-xl font-bold text-teal-600">{DASHBOARD_STATS.aiAccuracy}%</p><p className="text-[10px] text-slate-400">AI 辨識度</p>
+                                    </button>
+                                    <div className="p-1">
+                                        <p className="text-xl font-bold text-slate-800">{DASHBOARD_STATS.totalReports.toLocaleString().substring(0, 2)}K</p><p className="text-[10px] text-slate-400">總觀測筆數</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* My Rivers - Vertical List */}
+                            <div className="flex justify-between items-center mb-4">
+                                <h3 className="font-bold text-slate-800 flex items-center gap-2">
+                                    <span className="w-1 h-5 bg-teal-500 rounded-full"></span>
+                                    我的認養河段進度
+                                </h3>
+                                <button className="text-xs text-teal-600 font-bold">查看全部</button>
+                            </div>
+                            
+                            <div className="space-y-3 pb-4">
+                                {MY_RIVERS.map(river => (
+                                    <div key={river.id} className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 flex items-center gap-4">
+                                        <div className="w-14 h-14 rounded-xl overflow-hidden flex-shrink-0 shadow-sm bg-gray-200">
+                                            <SimulatedRiverImage text={river.imgPlaceholderText} />
+                                        </div>
+                                        <div className="flex-1">
+                                            <h4 className="font-bold text-slate-800 text-sm">{river.name}</h4>
+                                            <div className="flex justify-between items-center mt-1">
+                                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full inline-block ${river.statusColor}`}>
+                                                    {river.status}
+                                                </span>
+                                                <span className="text-xs text-slate-500">{river.lastCheck}更新</span>
+                                            </div>
+                                            <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-2">
+                                                <div className="h-full bg-teal-500 rounded-full" style={{width: `${river.trend}%`}}></div>
+                                            </div>
+                                        </div>
+                                        <button onClick={() => openModal('riverReport', { riverId: river.id })} className="text-xs font-bold text-blue-600 flex items-center gap-1 bg-blue-50 py-1.5 px-3 rounded-lg hover:bg-blue-100 transition active:scale-95 shrink-0">
+                                            報告 <Icons.ArrowRight width={12}/>
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                };
+
+                // B. 認養頁面 (Rivers)
+                const Rivers = ({ onAdopt }) => {
+                    const { openModal } = React.useContext(ModalContext);
+
+                    return (
+                        <div className="px-6 pt-12 pb-28 animate-slide-up">
+                            <div className="mb-6">
+                                <h2 className="text-2xl font-bold text-slate-800">流域認養地圖</h2>
+                                <p className="text-sm text-slate-500">尋找您想守護的流域，開始累積觀測紀錄。</p>
+                            </div>
+                            
+                            <div className="relative mb-6">
+                                <input type="text" placeholder="搜尋河川..." className="w-full bg-white border border-slate-200 rounded-xl py-3 pl-10 pr-4 text-sm focus:outline-none focus:border-teal-500 shadow-sm" />
+                                <Icons.Search width={16} className="absolute left-3 top-3.5 text-slate-400" />
+                            </div>
+
+                            <div className="space-y-4 pb-6">
+                                {ALL_RIVERS.map(river => (
+                                    <div key={river.id} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-slate-100 group relative transform transition hover:scale-[1.02]">
+                                        {/* CRITICAL IMAGE FIX: Using internal SVG placeholder */}
+                                        <div className="h-32 relative bg-gray-200">
+                                            <SimulatedRiverImage text={river.imgPlaceholderText} />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent"></div>
+                                            <div className="absolute bottom-3 left-3 text-white">
+                                                <h3 className="font-bold text-lg">{river.name}</h3>
+                                                <p className="text-xs opacity-90 flex gap-2 mt-1">
+                                                    {river.tags.map(tag => <span key={tag} className="bg-white/20 px-1.5 py-0.5 rounded">{tag}</span>)}
+                                                </p>
+                                            </div>
+                                            <div className="absolute top-3 right-3 px-2 py-1 rounded-lg text-xs font-bold text-slate-800 bg-white/90">
+                                                {river.adopted ? '已認養' : '開放認養'}
+                                            </div>
+                                        </div>
+                                        <div className="p-4">
+                                            <p className="text-sm text-slate-600 mb-3 line-clamp-2 leading-relaxed">{river.desc}</p>
+                                            
+                                            {/* ESG Transparency Ledger Preview */}
+                                            <div className="border border-slate-100 rounded-xl p-3 bg-slate-50 mb-3">
+                                                <p className="text-[10px] font-bold text-teal-600 flex items-center gap-1">
+                                                    <Icons.Briefcase width={12}/> {river.sponsor === '待認養' ? '尋找企業夥伴中' : `企業夥伴: ${river.sponsor}`}
+                                                </p>
+                                                <div className="grid grid-cols-3 gap-2 mt-1 pt-1 border-t border-slate-50">
+                                                    <div className="text-[10px] text-slate-500">青年行動：<span className="font-bold text-slate-800">{river.recent_action.youth}人</span></div>
+                                                    <div className="text-[10px] text-slate-500">最新成果：<span className="font-bold text-slate-800">{river.recent_action.impact}</span></div>
+                                                    <div className="text-[10px] text-slate-500">下一步：<span className="font-bold text-teal-600">{river.recent_action.next}</span></div>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex justify-between items-center pt-2">
+                                                <button onClick={() => openModal('riverReport', { riverId: river.id })} className="text-xs font-bold text-blue-600 flex items-center gap-1 hover:underline active:scale-95">
+                                                    查看治理報告 <Icons.ArrowRight width={12}/>
+                                                </button>
+                                                <button 
+                                                    onClick={() => river.adopted ? alert('已是您的認養河段，請至「我的」查看管理工具。') : openModal('adoptForm', { riverName: river.name })}
+                                                    className={`px-4 py-2 rounded-xl text-sm font-bold transition ${river.adopted ? 'bg-slate-100 text-slate-400 cursor-default' : 'bg-slate-900 text-white hover:bg-slate-800 active:scale-95'}`}
+                                                >
+                                                    {river.adopted ? '管理' : '認養'}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                };
+
+                // D. 觀測模式 (Mission)
+                const Mission = ({ onFinish }) => {
+                    const [step, setStep] = useState('preview'); 
+                    const [gps, setGps] = useState({ lat: '25.0330 N', lng: '121.5654 E' });
+                    
+                    const missionTarget = '基隆河 - 大佳河濱段';
+                    const missionType = '水色異常驗證';
+                    const missionDetail = '系統監測到水色數據波動，請前往麥帥橋段，針對水域與周圍景物拍攝高清晰對比圖。';
+                    const cameraImageText = '鏡頭預覽'; // Internal reference
+
+                    useEffect(() => {
+                        if (step !== 'preview') return;
+                        const interval = setInterval(() => {
+                            setGps({
+                                lat: `25.03${Math.floor(Math.random() * 90 + 10)} N`,
+                                lng: `121.56${Math.floor(Math.random() * 90 + 10)} E`
+                            });
+                        }, 800);
+                        return () => clearInterval(interval);
+                    }, [step]);
+
+                    const takePhoto = () => {
+                        setStep('scanning');
+                        setTimeout(() => setStep('result'), 2500);
+                    };
+
+                    if (step === 'preview') return (
+                        <div className="h-full bg-black relative flex flex-col overflow-hidden">
+                            <div className="absolute inset-0 w-full h-full object-cover opacity-90 scale-110 origin-center bg-gray-700 flex items-center justify-center text-white text-xl">
+                                <SimulatedRiverImage text={cameraImageText} />
+                            </div>
+                            
+                            <div className="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4">
+                                <div className="flex justify-between items-start mt-8">
+                                    <div className="bg-black/40 backdrop-blur px-3 py-1 rounded-full border border-white/20 flex items-center gap-2">
+                                        <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
+                                        <span className="text-[10px] text-white font-mono tracking-widest font-bold">LIVE VIEW</span>
+                                    </div>
+                                    <div className="text-right space-y-1">
+                                        <div className="text-[10px] text-teal-400 font-mono bg-black/40 px-2 rounded inline-block backdrop-blur-sm border border-teal-500/30">AI MISSION: ON</div>
+                                        <div className="text-[10px] text-white font-mono bg-black/20 px-1 rounded mt-1">TARGET: {missionTarget}</div>
+                                        <div className="text-[10px] text-white/70 font-mono">{gps.lat}</div>
+                                        <div className="text-[10px] text-white/70 font-mono">{gps.lng}</div>
+                                    
+                                    </div>
+                                </div>
+
+                                {/* Mission Prompt Box */}
+                                <div className="mt-4 bg-yellow-900/80 backdrop-blur-md border border-yellow-400/50 p-3 rounded-xl text-white max-w-full self-center">
+                                    <p className="text-xs font-bold text-yellow-300 mb-1 flex items-center gap-1"><Icons.Alert width={14} /> AI 緊急任務: {missionType}</p>
+                                    <p className="text-[11px] leading-snug">{missionDetail}</p>
+                                </div>
+
+
+                                {/* Safety Warning (Bottom Float) */}
+                                <div className="mb-24 bg-black/60 backdrop-blur-md border-l-4 border-yellow-400 p-3 rounded-r-xl flex gap-3 animate-slide-up max-w-[95%] self-center">
+                                    <Icons.Alert width={18} className="text-yellow-400 w-5 h-5 shrink-0" />
+                                    <div className="text-xs text-white/90">
+                                        <p className="font-bold text-yellow-400 mb-0.5">安全提醒</p>
+                                        <p>請保持 3 公尺安全距離。您的回報將用於驗證警示。</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="absolute bottom-24 inset-x-0 flex justify-center items-center gap-12 z-20 pointer-events-auto">
+                                <button className="p-3 bg-white/10 backdrop-blur rounded-full text-white hover:bg-white/20 transition"><Icons.Map width={20}/></button>
+                                <button onClick={takePhoto} className="w-20 h-20 rounded-full border-4 border-white/80 flex items-center justify-center relative group bg-transparent">
+                                    <div className="w-16 h-16 bg-white rounded-full transition-transform group-active:scale-90 shadow-[0_0_20px_rgba(255,255,255,0.5)]"></div>
+                                </button>
+                                <button className="p-3 bg-white/10 backdrop-blur rounded-full text-white hover:bg-white/20 transition"><Icons.News width={20}/></button>
+                            </div>
+                        </div>
+                    );
+
+                    if (step === 'scanning') return (
+                        <div className="h-full bg-slate-900 flex flex-col items-center justify-center px-8 text-center relative overflow-hidden">
+                            <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/diagmonds-light.png')]"></div>
+                            <div className="w-64 h-64 border-2 border-teal-500/50 rounded-2xl relative overflow-hidden mb-8 bg-slate-800 shadow-[0_0_30px_rgba(20,184,166,0.3)]">
+                                <SimulatedRiverImage text={'AI 掃描中'} />
+                                <div className="absolute w-full h-1 bg-teal-400 shadow-[0_0_20px_rgba(45,212,191,1)] animate-[scan-line_2s_linear_infinite]"></div>
+                                <div className="absolute top-2 left-2 text-[10px] font-mono text-teal-400 animate-pulse">ANALYZING...</div>
+                            </div>
+                            <h3 className="text-xl font-bold text-white mb-2">RiverLink AI 運算中</h3>
+                            <p className="text-slate-400 text-sm">正在比對 50,000+ 筆水質影像數據...</p>
+                            <div className="mt-8 w-48 h-1 bg-slate-700 rounded-full overflow-hidden">
+                                <div className="h-full bg-teal-500 w-full animate-[slide-up_2s_ease-in-out_infinite] origin-left"></div>
+                            </div>
+                        </div>
+                    );
+
+                    if (step === 'result') return (
+                        <div className="h-full bg-slate-50 overflow-y-auto pb-28 pt-12 px-6 animate-slide-up">
+                            <div className="flex items-center gap-2 mb-6">
+                                <div className="w-8 h-8 rounded-full bg-green-100 text-green-600 flex items-center justify-center"><Icons.Check width={18}/></div>
+                                <h2 className="font-bold text-slate-800">觀測分析報告</h2>
+                            </div>
+
+                            <div className="bg-white rounded-3xl p-4 shadow-lg shadow-slate-200 mb-6">
+                                <div className="w-full h-40 object-cover rounded-2xl mb-4 bg-gray-200">
+                                     <SimulatedRiverImage text={'分析結果'} />
+                                </div>
+                                
+                                <div className="flex justify-between items-end border-b border-slate-100 pb-4 mb-4">
+                                    <div>
+                                        <p className="text-xs text-slate-400 uppercase">River Health</p>
+                                        <p className="text-4xl font-bold text-teal-600">82</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-xs text-slate-400">水色判定</p>
+                                        <p className="font-bold text-slate-700">淡綠色 (正常)</p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3 mb-4">
+                                    <div className="bg-slate-50 p-3 rounded-xl">
+                                        <p className="text-[10px] text-slate-400">預估濁度</p>
+                                        <p className="font-bold text-slate-800">4.2 NTU</p>
+                                    </div>
+                                    <div className="bg-slate-50 p-3 rounded-xl">
+                                        <p className="text-[10px] text-slate-400">漂浮物</p>
+                                        <p className="font-bold text-slate-800">極少量</p>
+                                    </div>
+                                </div>
+
+                                <div className="mb-4">
+                                    <label className="text-xs font-bold text-slate-700 mb-2 block">寫下這條河的故事 (Story)</label>
+                                    <textarea className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm h-24 resize-none focus:outline-none focus:ring-2 focus:ring-teal-500" placeholder="今天的水看起來特別清澈，岸邊還有幾隻白鷺鷥..."></textarea>
+                                </div>
+
+                                <button onClick={onFinish} className="w-full bg-slate-900 text-white py-3.5 rounded-xl font-bold shadow-lg shadow-slate-300 hover:bg-slate-800 active:scale-95 transition">
+                                    上傳數據並領取積分
+                                </button>
+                            </div>
+                        </div>
+                    );
+                };
+
+                // News View (UDN Simulation)
+                const NewsView = () => {
+                    const { openModal } = React.useContext(ModalContext);
+
+                    return (
+                        <div className="bg-white h-full pt-12 pb-28 overflow-y-auto animate-slide-up">
+                            <div className="px-6 mb-6 border-b border-slate-100 pb-4">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="bg-[#D0000] w-6 h-6 text-white flex items-center justify-center font-serif font-bold text-xs rounded-sm">聯</div>
+                                    <span className="font-serif font-bold text-lg text-slate-800">聯合新聞網</span>
+                                </div>
+                                <h2 className="text-2xl font-serif font-bold text-slate-900 leading-tight mt-2">專題：河青行動站<br/>讓每一條河都有人守護</h2>
+                            </div>
+
+                            <div className="space-y-6 px-6">
+                                {NEWS_DATA.map(news => (
+                                    <div key={news.id} className="group cursor-pointer border-b border-slate-100 pb-6 last:border-0" onClick={() => openModal('newsDetail', { newsId: news.id })}>
+                                        <div className="relative h-48 rounded-xl overflow-hidden mb-3 shadow-sm bg-gray-100">
+                                            <SimulatedRiverImage text={news.imgPlaceholderText} />
+                                            <span className="absolute top-3 left-3 bg-[#D0000] text-white text-[10px] px-2 py-1 font-bold tracking-wider">{news.category}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-[10px] text-slate-400 mb-2 font-medium">
+                                            <span className="text-[#D0000] font-bold">{news.source}</span>
+                                            <span>•</span>
+                                            <span>{news.date}</span>
+                                            <span>•</span>
+                                            <span>{news.views} 觀看</span>
+                                        </div>
+                                        <h3 className="text-lg font-bold text-slate-800 leading-snug mb-2 group-hover:text-[#D20000] transition">{news.title}</h3>
+                                        <p className="text-sm text-slate-500 line-clamp-2 leading-relaxed">{news.summary}</p>
+                                        <button className="text-xs text-blue-600 font-bold mt-1 block hover:underline">
+                                            閱讀內文預覽 <Icons.ArrowRight width={12} className="inline-block" />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                            
+                            <div className="mt-4 text-center py-8">
+                                <p className="text-xs text-slate-400 bg-slate-50 inline-block px-4 py-2 rounded-full">聯合報系永續工作室 × RiverLink 合作專區</p>
+                            </div>
+                        </div>
+                    );
+                };
+
+                // Profile View
+                const Profile = () => {
+                    const { openModal } = React.useContext(ModalContext);
+                    
+                    const USER_PROFILE = {
+                        name: "李佳倩",
+                        role: "隊長",
+                        school: "國立臺北商業大學",
+                        dept: "企業管理系",
+                    };
+
+                    return (
+                        <div className="px-6 pt-12 pb-28 animate-slide-up relative">
+                            <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-lg shadow-slate-200/50 mb-6 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-teal-400 to-blue-500"></div>
+                                <div className="flex items-end justify-between mb-4 mt-2">
+                                    <div className="w-20 h-20 rounded-full bg-slate-200 border-4 border-white shadow-md overflow-hidden">
+                                        <img src="https://placehold.co/200x200/cbd5e1/64748b?text=Li" />
+                                    </div>
+                                    <div className="bg-teal-50 text-teal-700 px-3 py-1 rounded-full text-xs font-bold border border-teal-100">Lv.5 河川守護者</div>
+                                </div>
+                                <h2 className="text-2xl font-bold text-slate-800">李佳倩 <span className="text-sm font-normal text-slate-500">(隊長)</span></h2>
+                                <p className="text-sm text-slate-600 mt-1">國立臺北商業大學 | 企業管理系</p>
+                                
+                                <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-3 gap-4 text-center">
+                                    <button onClick={() => openModal('statsList', { type: '觀測數' })} className="hover:bg-slate-50 p-1 rounded-lg transition active:scale-95">
+                                        <div className="text-xl font-bold text-slate-800">45</div><div className="text-[10px] text-slate-400">觀測數</div>
+                                    </button>
+                                    <button onClick={() => openModal('statsList', { type: '媒體引用' })} className="hover:bg-slate-50 p-1 rounded-lg transition active:scale-95">
+                                        <div className="text-xl font-bold text-slate-800">12</div><div className="text-[10px] text-slate-400">媒體引用</div>
+                                    </button>
+                                    <button onClick={() => openModal('statsList', { type: '認養河段' })} className="hover:bg-slate-50 p-1 rounded-lg transition active:scale-95">
+                                        <div className="text-xl font-bold text-slate-800">3</div><div className="text-[10px] text-slate-400">認養河段</div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Career Links */}
+                            <h3 className="font-bold text-slate-800 mb-4">永續與企業學校結合</h3>
+                            <div className="space-y-3 mb-6">
+                                <button onClick={() => openModal('usrDetail', {})} className="w-full bg-blue-50 border border-blue-100 p-4 rounded-xl flex items-center justify-between hover:bg-blue-100 transition active:scale-95">
+                                    <div className="flex items-center gap-3">
+                                        <Icons.BookOpen width={20} className="text-blue-600 shrink-0"/>
+                                        <div>
+                                            <p className="text-sm font-bold text-blue-800">USR 課程進度</p>
+                                            <p className="text-xs text-blue-600">河流永續管理實務</p>
+                                        </div>
+                                    </div>
+                                    <Icons.ArrowRight width={20} className="text-blue-400"/>
+                                </button>
+                                 <button onClick={() => openModal('csrDetail', {})} className="w-full bg-purple-50 border border-purple-100 p-4 rounded-xl flex items-center justify-between hover:bg-purple-100 transition active:scale-95">
+                                    <div className="flex items-center gap-3">
+                                        <Icons.Briefcase width={20} className="text-purple-600 shrink-0"/>
+                                        <div>
+                                            <p className="text-sm font-bold text-purple-800">企業技能認證</p>
+                                            <p className="text-xs text-purple-600">數據採集與區塊鏈實務</p>
+                                        </div>
+                                    </div>
+                                    <Icons.ArrowRight width={20} className="text-purple-400"/>
+                                </button>
+                            </div>
+
+
+                            <h3 className="font-bold text-slate-800 mb-4">我的行動履歷 <span className="text-xs font-normal text-slate-400 ml-1">(點擊查看詳情)</span></h3>
+                            <div className="grid grid-cols-2 gap-4">
+                                {['初次守護', '每週回報', 'AI 數據家', 'ESG 推手'].map((badge, i) => (
+                                    <button 
+                                        key={i} 
+                                        onClick={() => openModal('badge', { badgeName: badge })}
+                                        className="bg-white p-4 rounded-2xl border border-slate-100 flex items-center gap-3 hover:shadow-md transition active:scale-95 text-left"
+                                    >
+                                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${i===3 ? 'bg-teal-50 text-teal-600' : 'bg-yellow-50 text-yellow-600'}`}>
+                                            <Icons.Award width={20}/>
+                                        </div>
+                                        <span className="text-sm font-bold text-slate-700">{badge}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                };
+
+                // --- Main App ---
+                const App = () => {
+                    const [loading, setLoading] = useState(true);
+                    const [tab, setTab] = useState('home');
+
+                    const handleAdopt = (riverName) => {
+                        alert(`已提出認養 ${riverName} 的申請！請等待平台通知。`);
+                        setTab('rivers');
+                    };
+
+                    const handleMissionFinish = () => {
+                        alert("觀測成功！\n您的數據已上傳，感謝您為家鄉河流的付出。");
+                        setTab('home');
+                    };
+
+                    if (loading) return (
+                        <div className="app-container flex items-center justify-center bg-slate-900">
+                            <SplashScreen onFinish={() => setLoading(false)} />
+                        </div>
+                    );
+
+                    return (
+                        <GlobalModalProvider>
+                            <div className="app-container bg-slate-50">
+                                <div className="app-content h-full overflow-y-auto no-scrollbar">
+                                    {tab === 'home' && <Dashboard />}
+                                    {tab === 'rivers' && <Rivers onAdopt={handleAdopt} />}
+                                    {tab === 'camera' && <Mission onFinish={handleMissionFinish} />}
+                                    {tab === 'news' && <NewsView />}
+                                    {tab === 'profile' && <Profile />}
+                                </div>
+                                <TabBar active={tab} onChange={setTab} />
+                            </div>
+                        </GlobalModalProvider>
+                    );
+                };
+
+                const root = ReactDOM.createRoot(document.getElementById('root'));
+                root.render(<App />);
+
+            })(); // END: IIFE Isolation Block
+        </script>
+    </body>
+    </html>
